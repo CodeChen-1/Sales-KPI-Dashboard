@@ -115,10 +115,7 @@ async def summary(conn, month=None, category=None, channel=None):
     by_channel = {"online": Decimal("0"), "in_store": Decimal("0")}
     for r in rows:
         ch = r["channel"]
-        if "in" in ch:
-            by_channel["in_store"] += _line_net(r)
-        elif "online" in ch:
-            by_channel["online"] += _line_net(r)
+        by_channel[ch] = by_channel.get(ch, Decimal("0")) + _line_net(r)
 
     # Target attainment for the selected month
     target = None
