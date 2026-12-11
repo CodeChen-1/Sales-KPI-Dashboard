@@ -108,7 +108,7 @@ async def summary(conn, month=None, category=None, channel=None):
     by_category = {}
     for r in rows:
         subtotal = by_category.get(r["category"], Decimal("0"))
-        subtotal = _line_net(r)
+        subtotal += _line_net(r)
         by_category[r["category"]] = subtotal
 
     # Revenue by channel
