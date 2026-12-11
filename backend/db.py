@@ -256,8 +256,11 @@ async def create_sale(conn, s):
     return dict(row)
 
 
-async def delete_sale(conn, sale_id):
-    await conn.execute("DELETE FROM sales WHERE id = $1", sale_id)
+async def delete_sale(conn, sale_id) -> bool:
+    deleted_id = await conn.fetchval(
+        "DELETE FROM sales WHERE id = $1 RETURNING id", sale_id
+    )
+    return deleted_id is not None
 
 
 async def filters(conn):

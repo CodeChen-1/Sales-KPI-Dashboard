@@ -6,24 +6,28 @@ lives in `db.summary()`.
 
 from datetime import date
 from decimal import Decimal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Path, Query
+from pydantic import BaseModel, Field, StringConstraints
 
 import db
 
 router = APIRouter()
 
 
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class SaleIn(BaseModel):
     sale_date: date
-    product: str
-    category: str
-    channel: str
-    quantity: int
-    unit_price: float
-    discount_pct: float = 0
-    status: str = "completed"
+    product: NonEmptyStr
+    category: NonEmptyStr
+    channel: Literal["online", "in_store"]
+    quantity: int = Field(..., gt=0, le=100_000)
+    unit_price: Decimal = Field(..., ge=0, le=Decimal("99999999.99"))
+    discount_pct: Decimal = Field(Decimal("0"), ge=0, le=100)
+    status: Literal["completed", "refunded"] = "completed"
 
 
 class TargetIn(BaseModel):
@@ -57,7 +61,9 @@ async def post_sale(sale: SaleIn):
 @router.delete("/sales/{sale_id}")
 async def remove_sale(sale_id: int):
     async with db.pool.acquire() as conn:
-        await db.delete_sale(conn, sale_id)
+        deleted = await db.delete_sale(conn, sale_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Sale not found")
     return {"ok": True}
 
 
