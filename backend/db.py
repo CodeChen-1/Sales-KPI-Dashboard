@@ -8,7 +8,7 @@ The dashboard KPIs are computed in `summary()`.
 """
 
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import asyncpg
@@ -203,6 +203,13 @@ async def list_targets(conn):
 # always partially elapsed and the pacing feature stays demonstrable.
 # --------------------------------------------------------------------------- #
 
+MYT = timezone(timedelta(hours=8))
+
+
+def today_myt() -> date:
+    return datetime.now(MYT).date()
+
+
 def _month_str(d: date, back: int) -> str:
     y, m = d.year, d.month - back
     while m <= 0:
@@ -216,7 +223,7 @@ async def seed_if_empty(conn):
     if n and n > 0:
         return
 
-    today = date.today()
+    today = today_myt()
     categories = [
         ("Cafe", ["Latte", "Iced Tea", "Sandwich", "Protein Bar"]),
         ("Pro Shop", ["Paddle", "Grip Tape", "Ball Pack", "Cap"]),
