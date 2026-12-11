@@ -430,6 +430,55 @@ tr.refunded td {
   margin-top: 4px;
 }
 
+.pace-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pace-label-row .pace-label {
+  margin-top: 0;
+}
+
+.pace-edit-btn {
+  font-size: 11px;
+  padding: 0;
+  line-height: 1;
+}
+
+.pace-edit-btn:hover {
+  color: var(--ink);
+}
+
+.pace-target-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pace-target-input {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pace-target-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pace-save-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.pace-error {
+  margin-bottom: 12px;
+}
+
 .pace-bar-row {
   display: flex;
   align-items: center;

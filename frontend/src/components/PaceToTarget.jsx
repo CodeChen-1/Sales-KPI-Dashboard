@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import * as api from "../api.js";
 import { rm, pct } from "../format.js";
 
 const STATUS_LABELS = {
@@ -15,9 +16,50 @@ function formatSignedRm(n) {
   return `${sign}${rm(Math.abs(num))}`;
 }
 
-export default function PaceToTarget({ pace, month, hasSliceFilter }) {
+export default function PaceToTarget({ pace, month, hasSliceFilter, onTargetUpdated }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+
+  useEffect(() => {
+    setEditing(false);
+    setSaveError(null);
+  }, [month]);
+
   if (!month) {
-    return (
+    const startEdit = () => {
+    setDraft(pace.target != null ? String(pace.target) : "");
+    setSaveError(null);
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setEditing(false);
+    setSaveError(null);
+  };
+
+  const submitTarget = async (e) => {
+    e.preventDefault();
+    const amount = Number(draft);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setSaveError("Target must be greater than 0.");
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.upsertTarget(pace.month, amount);
+      setEditing(false);
+      await onTargetUpdated?.();
+    } catch (err) {
+      setSaveError(err.message || "Failed to update target");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
       <div className="panel pace-panel">
         <div className="pace-header">
           <h2>Pace to Target</h2>
@@ -34,6 +76,37 @@ export default function PaceToTarget({ pace, month, hasSliceFilter }) {
     pace.pace_pct != null && Number.isFinite(Number(pace.pace_pct))
       ? Math.max(0, Math.min(100, Number(pace.pace_pct)))
       : 0;
+
+  const startEdit = () => {
+    setDraft(pace.target != null ? String(pace.target) : "");
+    setSaveError(null);
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setEditing(false);
+    setSaveError(null);
+  };
+
+  const submitTarget = async (e) => {
+    e.preventDefault();
+    const amount = Number(draft);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setSaveError("Target must be greater than 0.");
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.upsertTarget(pace.month, amount);
+      setEditing(false);
+      await onTargetUpdated?.();
+    } catch (err) {
+      setSaveError(err.message || "Failed to update target");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="panel pace-panel">
@@ -69,8 +142,47 @@ export default function PaceToTarget({ pace, month, hasSliceFilter }) {
           </div>
         </div>
         <div className="pace-stat">
-          <div className="pace-value">{rm(pace.target, "N/A")}</div>
-          <div className="pace-label">Target</div>
+          {editing ? (
+            <form className="pace-target-form" onSubmit={submitTarget}>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="pace-target-input"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") cancelEdit();
+                }}
+                disabled={saving}
+                autoFocus
+                required
+              />
+              <div className="pace-target-actions">
+                <button type="submit" className="pace-save-btn" disabled={saving}>
+                  {saving ? "…" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={cancelEdit}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="pace-value">{rm(pace.target, "N/A")}</div>
+          )}
+          <div className="pace-label-row">
+            <span className="pace-label">Target</span>
+            {!editing && (
+              <button type="button" className="link-btn pace-edit-btn" onClick={startEdit}>
+                {pace.target != null ? "Edit" : "Set"}
+              </button>
+            )}
+          </div>
         </div>
         <div className="pace-stat">
           <div className={`pace-value pace-diff ${pace.status}`}>
@@ -79,6 +191,8 @@ export default function PaceToTarget({ pace, month, hasSliceFilter }) {
           <div className="pace-label">Pace vs target</div>
         </div>
       </div>
+
+      {saveError && <div className="error pace-error">{saveError}</div>}
 
       <div className="pace-bar-row">
         <div className="pace-bar-track">

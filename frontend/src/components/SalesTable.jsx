@@ -1,17 +1,25 @@
-import React from "react";
+import React, { useState } from "react";
 import * as api from "../api.js";
 import { rm } from "../format.js";
 
 export default function SalesTable({ sales, onDeleted }) {
+  const [error, setError] = useState(null);
+
   const remove = async (id) => {
     if (!confirm("Delete this sale?")) return;
-    await api.deleteSale(id);
-    onDeleted();
+    setError(null);
+    try {
+      await api.deleteSale(id);
+      onDeleted();
+    } catch (err) {
+      setError(err.message || "Failed to delete sale");
+    }
   };
 
   return (
     <div className="panel">
       <h2>Sales ({sales.length})</h2>
+      {error && <div className="error">{error}</div>}
       <div className="table-wrap">
         <table>
           <thead>
