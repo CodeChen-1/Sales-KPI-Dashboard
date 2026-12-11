@@ -7,9 +7,10 @@ sample data the first time the database is empty.
 The dashboard KPIs are computed in `summary()`.
 """
 
+import calendar
 import os
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 import asyncpg
 
@@ -143,6 +144,87 @@ async def summary(conn, month=None, category=None, channel=None):
             {"channel": k, "revenue": float(round(v, 2))} for k, v in by_channel.items()
         ],
     }
+
+
+def _q_rm(val: Decimal) -> float:
+    return float(val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _q_pct(val: Decimal) -> float:
+    return float(val.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def compute_pace(
+    mtd: Decimal,
+    target: Decimal | None,
+    year: int,
+    month: int,
+    today: date,
+) -> dict:
+    days_in_month = calendar.monthrange(year, month)[1]
+    mtd_d = Decimal(str(mtd))
+    target_d = Decimal(str(target)) if target is not None else None
+
+    if (year, month) < (today.year, today.month):
+        period_status = "past"
+        days_elapsed = days_in_month
+        projected = mtd_d
+    elif (year, month) == (today.year, today.month):
+        period_status = "current"
+        days_elapsed = today.day
+        projected = mtd_d / Decimal(days_elapsed) * Decimal(days_in_month)
+    else:
+        period_status = "future"
+        days_elapsed = 0
+        projected = None
+
+    if projected is None or target_d is None or target_d <= 0:
+        pace_diff_rm = None
+        pace_pct = None
+        status = "na"
+    else:
+        pace_diff_rm = _q_rm(projected - target_d)
+        pace_pct = _q_pct(projected / target_d * Decimal("100"))
+        status = "on_track" if projected >= target_d else "at_risk"
+
+    return {
+        "month": f"{year:04d}-{month:02d}",
+        "period_status": period_status,
+        "mtd_revenue": _q_rm(mtd_d),
+        "days_elapsed": days_elapsed,
+        "days_in_month": days_in_month,
+        "projected_revenue": _q_rm(projected) if projected is not None else None,
+        "target": _q_rm(target_d) if target_d is not None else None,
+        "pace_diff_rm": pace_diff_rm,
+        "pace_pct": pace_pct,
+        "status": status,
+    }
+
+
+async def pace(conn, month: str, today: date | None = None) -> dict:
+    ref_today = today or today_myt()
+    year_num, month_num = (int(part) for part in month.split("-"))
+
+    if (year_num, month_num) == (ref_today.year, ref_today.month):
+        rows = await conn.fetch(
+            "SELECT quantity, unit_price, discount_pct FROM sales"
+            " WHERE status = 'completed' AND to_char(sale_date, 'YYYY-MM') = $1"
+            " AND sale_date <= $2",
+            month,
+            ref_today,
+        )
+    else:
+        rows = await conn.fetch(
+            "SELECT quantity, unit_price, discount_pct FROM sales"
+            " WHERE status = 'completed' AND to_char(sale_date, 'YYYY-MM') = $1",
+            month,
+        )
+
+    mtd = sum((_line_net(r) for r in rows), Decimal("0"))
+    target = await conn.fetchval(
+        "SELECT target_amount FROM monthly_targets WHERE month = $1", month
+    )
+    return compute_pace(mtd, target, year_num, month_num, ref_today)
 
 
 # --------------------------------------------------------------------------- #
