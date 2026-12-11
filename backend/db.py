@@ -172,7 +172,7 @@ def compute_pace(
     elif (year, month) == (today.year, today.month):
         period_status = "current"
         days_elapsed = today.day
-        projected = mtd_d / Decimal(days_elapsed) * Decimal(days_in_month)
+        projected = mtd_d * Decimal(days_in_month) / Decimal(days_elapsed)
     else:
         period_status = "future"
         days_elapsed = 0
