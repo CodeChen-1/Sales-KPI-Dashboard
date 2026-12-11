@@ -19,6 +19,7 @@ async function request(path, opts) {
 }
 
 export const getSummary = (q) => request(`/api/summary${qs(q)}`);
+export const getPace = (month) => request(`/api/pace${qs({ month })}`);
 export const getSales = (q) => request(`/api/sales${qs(q)}`);
 export const getFilters = () => request(`/api/filters`);
 
