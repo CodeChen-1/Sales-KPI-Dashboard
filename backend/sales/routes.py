@@ -5,24 +5,33 @@ lives in `db.summary()`.
 """
 
 from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Path, Query
+from pydantic import BaseModel, Field, StringConstraints
 
 import db
 
 router = APIRouter()
 
 
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class SaleIn(BaseModel):
     sale_date: date
-    product: str
-    category: str
-    channel: str
-    quantity: int
-    unit_price: float
-    discount_pct: float = 0
-    status: str = "completed"
+    product: NonEmptyStr
+    category: NonEmptyStr
+    channel: Literal["online", "in_store"]
+    quantity: int = Field(..., gt=0, le=100_000)
+    unit_price: Decimal = Field(..., ge=0, le=Decimal("99999999.99"))
+    discount_pct: Decimal = Field(Decimal("0"), ge=0, le=100)
+    status: Literal["completed", "refunded"] = "completed"
+
+
+class TargetIn(BaseModel):
+    target_amount: Decimal = Field(..., gt=0, le=Decimal("9999999999.99"))
 
 
 @router.get("/summary")
@@ -52,7 +61,9 @@ async def post_sale(sale: SaleIn):
 @router.delete("/sales/{sale_id}")
 async def remove_sale(sale_id: int):
     async with db.pool.acquire() as conn:
-        await db.delete_sale(conn, sale_id)
+        deleted = await db.delete_sale(conn, sale_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Sale not found")
     return {"ok": True}
 
 
@@ -66,3 +77,12 @@ async def get_filters():
 async def get_targets():
     async with db.pool.acquire() as conn:
         return await db.list_targets(conn)
+
+
+@router.put("/targets/{month}")
+async def put_target(
+    body: TargetIn,
+    month: str = Path(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+):
+    async with db.pool.acquire() as conn:
+        return await db.upsert_target(conn, month, body.target_amount)

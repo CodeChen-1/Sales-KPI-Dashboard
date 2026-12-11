@@ -256,8 +256,11 @@ async def create_sale(conn, s):
     return dict(row)
 
 
-async def delete_sale(conn, sale_id):
-    await conn.execute("DELETE FROM sales WHERE id = $1", sale_id)
+async def delete_sale(conn, sale_id) -> bool:
+    deleted_id = await conn.fetchval(
+        "DELETE FROM sales WHERE id = $1 RETURNING id", sale_id
+    )
+    return deleted_id is not None
 
 
 async def filters(conn):
@@ -278,6 +281,17 @@ async def list_targets(conn):
         "SELECT month, target_amount FROM monthly_targets ORDER BY month DESC"
     )
     return [{"month": r["month"], "target_amount": float(r["target_amount"])} for r in rows]
+
+
+async def upsert_target(conn, month: str, target_amount: Decimal) -> dict:
+    row = await conn.fetchrow(
+        "INSERT INTO monthly_targets (month, target_amount) VALUES ($1, $2)"
+        " ON CONFLICT (month) DO UPDATE SET target_amount = EXCLUDED.target_amount"
+        " RETURNING month, target_amount",
+        month,
+        Decimal(str(target_amount)),
+    )
+    return {"month": row["month"], "target_amount": float(row["target_amount"])}
 
 
 # --------------------------------------------------------------------------- #

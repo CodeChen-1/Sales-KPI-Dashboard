@@ -94,6 +94,7 @@ export default function App() {
         pace={pace}
         month={filters.month}
         hasSliceFilter={Boolean(filters.category || filters.channel)}
+        onTargetUpdated={load}
       />
 
       {summary && (

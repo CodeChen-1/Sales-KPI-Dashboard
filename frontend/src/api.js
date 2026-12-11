@@ -9,11 +9,28 @@ function qs(obj) {
   return s ? `?${s}` : "";
 }
 
+function parseErrorText(text, statusText, status) {
+  if (!text) return statusText || `HTTP ${status}`;
+  try {
+    const data = JSON.parse(text);
+    if (typeof data?.detail === "string") return data.detail;
+    if (Array.isArray(data?.detail) && data.detail.length > 0) {
+      return data.detail
+        .map((err) => {
+          const field = Array.isArray(err.loc) ? err.loc[err.loc.length - 1] : null;
+          return field ? `${field}: ${err.msg}` : err.msg;
+        })
+        .join("; ");
+    }
+  } catch {}
+  return text;
+}
+
 async function request(path, opts) {
   const res = await fetch(BASE + path, opts);
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new Error(parseErrorText(text, res.statusText, res.status));
   }
   return res.json();
 }
@@ -31,3 +48,10 @@ export const createSale = (body) =>
   });
 
 export const deleteSale = (id) => request(`/api/sales/${id}`, { method: "DELETE" });
+
+export const upsertTarget = (month, target_amount) =>
+  request(`/api/targets/${month}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target_amount }),
+  });

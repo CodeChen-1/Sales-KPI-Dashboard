@@ -22,11 +22,13 @@ const empty = () => ({
 export default function AddSaleForm({ options, onCreated }) {
   const [form, setForm] = useState(empty());
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setError(null);
     try {
       await api.createSale({
         ...form,
@@ -37,7 +39,7 @@ export default function AddSaleForm({ options, onCreated }) {
       setForm(empty());
       onCreated();
     } catch (err) {
-      alert("Failed to add sale: " + (err.message || err));
+      setError(err.message || "Failed to add sale");
     } finally {
       setBusy(false);
     }
@@ -46,6 +48,7 @@ export default function AddSaleForm({ options, onCreated }) {
   return (
     <form className="panel add-form" onSubmit={submit}>
       <h2>Add Sale</h2>
+      {error && <div className="error">{error}</div>}
       <div className="form-grid">
         <label>
           Date
