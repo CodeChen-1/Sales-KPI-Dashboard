@@ -59,9 +59,11 @@ async def close_db():
 # Revenue helper
 # --------------------------------------------------------------------------- #
 
-def _line_net(r):
+def _line_net(r) -> Decimal:
     """Net revenue for a single sale line."""
-    return float(r["quantity"] * r["unit_price"] - r["discount_pct"])
+    gross = Decimal(r["quantity"]) * Decimal(str(r["unit_price"]))
+    discount_pct = Decimal(str(r["discount_pct"]))
+    return gross * (Decimal("100") - discount_pct) / Decimal("100")
 
 
 # --------------------------------------------------------------------------- #
@@ -90,32 +92,30 @@ def _build_filters(month, category, channel):
 
 async def summary(conn, month=None, category=None, channel=None):
     where, params = _build_filters(month, category, channel)
-    rows = await conn.fetch(f"SELECT * FROM sales {where}", *params)
+    status_clause = "AND status = 'completed'" if where else "WHERE status = 'completed'"
+    rows = await conn.fetch(f"SELECT * FROM sales {where} {status_clause}", *params)
 
     # Totals
-    total_revenue = 0.0
+    total_revenue = Decimal("0")
     order_count = 0
     for r in rows:
         total_revenue += _line_net(r)
         order_count += 1
 
-    aov = total_revenue / order_count if order_count else 0.0
+    aov = total_revenue / order_count if order_count else Decimal("0")
 
     # Revenue by category
     by_category = {}
     for r in rows:
-        subtotal = by_category.get(r["category"], 0)
-        subtotal = _line_net(r)
+        subtotal = by_category.get(r["category"], Decimal("0"))
+        subtotal += _line_net(r)
         by_category[r["category"]] = subtotal
 
     # Revenue by channel
-    by_channel = {"online": 0.0, "in_store": 0.0}
+    by_channel = {"online": Decimal("0"), "in_store": Decimal("0")}
     for r in rows:
         ch = r["channel"]
-        if "in" in ch:
-            by_channel["in_store"] += _line_net(r)
-        elif "online" in ch:
-            by_channel["online"] += _line_net(r)
+        by_channel[ch] = by_channel.get(ch, Decimal("0")) + _line_net(r)
 
     # Target attainment for the selected month
     target = None
@@ -123,19 +123,24 @@ async def summary(conn, month=None, category=None, channel=None):
         target = await conn.fetchval(
             "SELECT target_amount FROM monthly_targets WHERE month = $1", month
         )
-    attainment_pct = round(total_revenue / order_count * 100, 1) if order_count else None
+    target_val = Decimal(str(target)) if target is not None else None
+    attainment_pct = (
+        float(round(total_revenue / target_val * Decimal("100"), 1))
+        if target_val is not None and target_val > 0
+        else None
+    )
 
     return {
-        "total_revenue": round(total_revenue, 2),
+        "total_revenue": float(round(total_revenue, 2)),
         "order_count": order_count,
-        "avg_order_value": round(aov, 2),
+        "avg_order_value": float(round(aov, 2)),
         "target": float(target) if target is not None else None,
         "attainment_pct": attainment_pct,
         "by_category": [
-            {"category": k, "revenue": round(v, 2)} for k, v in sorted(by_category.items())
+            {"category": k, "revenue": float(round(v, 2))} for k, v in sorted(by_category.items())
         ],
         "by_channel": [
-            {"channel": k, "revenue": round(v, 2)} for k, v in by_channel.items()
+            {"channel": k, "revenue": float(round(v, 2))} for k, v in by_channel.items()
         ],
     }
 
