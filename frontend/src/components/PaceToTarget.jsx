@@ -15,7 +15,7 @@ function formatSignedRm(n) {
   return `${sign}${rm(Math.abs(num))}`;
 }
 
-export default function PaceToTarget({ pace, month, hasSecondaryFilters }) {
+export default function PaceToTarget({ pace, month, hasSliceFilter }) {
   if (!month) {
     return (
       <div className="panel pace-panel">
@@ -40,8 +40,10 @@ export default function PaceToTarget({ pace, month, hasSecondaryFilters }) {
       <div className="pace-header">
         <div className="pace-title-group">
           <h2>Pace to Target · {pace.month}</h2>
-          {hasSecondaryFilters && (
-            <span className="pace-note">Whole-month forecast</span>
+          {hasSliceFilter && (
+            <span className="pace-note">
+              Whole-month pace — ignores category/channel filters
+            </span>
           )}
         </div>
         <span className={`pace-status ${pace.status}`}>

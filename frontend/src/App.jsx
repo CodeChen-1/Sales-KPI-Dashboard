@@ -93,7 +93,7 @@ export default function App() {
       <PaceToTarget
         pace={pace}
         month={filters.month}
-        hasSecondaryFilters={Boolean(filters.category || filters.channel)}
+        hasSliceFilter={Boolean(filters.category || filters.channel)}
       />
 
       {summary && (
