@@ -30,9 +30,6 @@ export default function PaceToTarget({ pace, month, hasSecondaryFilters }) {
   if (!pace) return null;
 
   const signedDiff = formatSignedRm(pace.pace_diff_rm);
-  const pacePctText = pct(pace.pace_pct, null);
-  const paceSummary =
-    signedDiff && pacePctText ? `${signedDiff} (${pacePctText})` : "N/A";
   const barWidth =
     pace.pace_pct != null && Number.isFinite(Number(pace.pace_pct))
       ? Math.max(0, Math.min(100, Number(pace.pace_pct)))
@@ -75,17 +72,22 @@ export default function PaceToTarget({ pace, month, hasSecondaryFilters }) {
         </div>
         <div className="pace-stat">
           <div className={`pace-value pace-diff ${pace.status}`}>
-            {paceSummary}
+            {signedDiff || "N/A"}
           </div>
           <div className="pace-label">Pace vs target</div>
         </div>
       </div>
 
-      <div className="pace-bar-track">
-        <div
-          className={`pace-bar-fill ${pace.status}`}
-          style={{ width: `${barWidth}%` }}
-        />
+      <div className="pace-bar-row">
+        <div className="pace-bar-track">
+          <div
+            className={`pace-bar-fill ${pace.status}`}
+            style={{ width: `${barWidth}%` }}
+          />
+        </div>
+        <span className={`pace-bar-pct ${pace.status}`}>
+          {pct(pace.pace_pct, "N/A")}
+        </span>
       </div>
     </div>
   );
