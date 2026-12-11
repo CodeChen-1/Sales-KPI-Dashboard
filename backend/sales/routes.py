@@ -5,9 +5,10 @@ lives in `db.summary()`.
 """
 
 from datetime import date
+from decimal import Decimal
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Path, Query
+from pydantic import BaseModel, Field
 
 import db
 
@@ -23,6 +24,10 @@ class SaleIn(BaseModel):
     unit_price: float
     discount_pct: float = 0
     status: str = "completed"
+
+
+class TargetIn(BaseModel):
+    target_amount: Decimal = Field(..., gt=0, le=Decimal("9999999999.99"))
 
 
 @router.get("/summary")
@@ -66,3 +71,12 @@ async def get_filters():
 async def get_targets():
     async with db.pool.acquire() as conn:
         return await db.list_targets(conn)
+
+
+@router.put("/targets/{month}")
+async def put_target(
+    body: TargetIn,
+    month: str = Path(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+):
+    async with db.pool.acquire() as conn:
+        return await db.upsert_target(conn, month, body.target_amount)

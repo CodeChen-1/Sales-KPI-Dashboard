@@ -280,6 +280,17 @@ async def list_targets(conn):
     return [{"month": r["month"], "target_amount": float(r["target_amount"])} for r in rows]
 
 
+async def upsert_target(conn, month: str, target_amount: Decimal) -> dict:
+    row = await conn.fetchrow(
+        "INSERT INTO monthly_targets (month, target_amount) VALUES ($1, $2)"
+        " ON CONFLICT (month) DO UPDATE SET target_amount = EXCLUDED.target_amount"
+        " RETURNING month, target_amount",
+        month,
+        Decimal(str(target_amount)),
+    )
+    return {"month": row["month"], "target_amount": float(row["target_amount"])}
+
+
 # --------------------------------------------------------------------------- #
 # Seed data (first boot only) — dated relative to today so the current month is
 # always partially elapsed and the pacing feature stays demonstrable.
