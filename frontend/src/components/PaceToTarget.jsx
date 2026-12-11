@@ -28,38 +28,7 @@ export default function PaceToTarget({ pace, month, hasSliceFilter, onTargetUpda
   }, [month]);
 
   if (!month) {
-    const startEdit = () => {
-    setDraft(pace.target != null ? String(pace.target) : "");
-    setSaveError(null);
-    setEditing(true);
-  };
-
-  const cancelEdit = () => {
-    setEditing(false);
-    setSaveError(null);
-  };
-
-  const submitTarget = async (e) => {
-    e.preventDefault();
-    const amount = Number(draft);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setSaveError("Target must be greater than 0.");
-      return;
-    }
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await api.upsertTarget(pace.month, amount);
-      setEditing(false);
-      await onTargetUpdated?.();
-    } catch (err) {
-      setSaveError(err.message || "Failed to update target");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
+    return (
       <div className="panel pace-panel">
         <div className="pace-header">
           <h2>Pace to Target</h2>
