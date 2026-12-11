@@ -142,4 +142,4 @@ docker-compose.yml   db + api + web
   ```bash
   python -m pytest backend/tests -v
   ```
-- **Part D walkthrough slides:** [docs/Sales-KPI-Dashboard-PartD.pptx](docs/Sales-KPI-Dashboard-PartD.pptx)
+- **Part D walkthrough slides:** [PDF](docs/Sales-KPI-Dashboard-PartD.pdf) · [PPTX](docs/Sales-KPI-Dashboard-PartD.pptx)
