@@ -127,9 +127,19 @@ docker-compose.yml   db + api + web
 
 | Method | Path | Notes |
 |--------|------|-------|
-| GET | `/api/summary?month=&category=&channel=` | KPI totals + breakdowns |
+| GET | `/api/summary?month=&category=&channel=` | KPI totals + breakdowns (completed sales only) |
+| GET | `/api/pace?month=YYYY-MM` | Whole-month Pace to Target forecast (MYT, UTC+8) |
 | GET | `/api/sales?month=&category=&channel=` | List sales |
-| POST | `/api/sales` | Create a sale (JSON body) |
-| DELETE | `/api/sales/{id}` | Delete a sale |
+| POST | `/api/sales` | Create a sale (validated JSON body) |
+| DELETE | `/api/sales/{id}` | Delete a sale (`404` if not found) |
 | GET | `/api/filters` | Distinct months / categories / channels |
 | GET | `/api/targets` | Monthly targets |
+| PUT | `/api/targets/{month}` | Upsert a monthly target (`target_amount > 0`) |
+
+## Tests & Presentation
+
+- **Backend unit tests** (15 tests, no database required):
+  ```bash
+  python -m pytest backend/tests -v
+  ```
+- **Part D walkthrough slides:** [docs/Sales-KPI-Dashboard-PartD.pptx](docs/Sales-KPI-Dashboard-PartD.pptx)
