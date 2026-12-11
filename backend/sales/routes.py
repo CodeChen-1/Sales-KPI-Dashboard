@@ -17,6 +17,7 @@ router = APIRouter()
 
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+MONTH_PATTERN = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"
 
 
 class SaleIn(BaseModel):
@@ -35,19 +36,27 @@ class TargetIn(BaseModel):
 
 
 @router.get("/summary")
-async def get_summary(month: str | None = None, category: str | None = None, channel: str | None = None):
+async def get_summary(
+    month: str | None = Query(None, pattern=MONTH_PATTERN),
+    category: str | None = None,
+    channel: str | None = None,
+):
     async with db.pool.acquire() as conn:
         return await db.summary(conn, month, category, channel)
 
 
 @router.get("/pace")
-async def get_pace(month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$")):
+async def get_pace(month: str = Query(..., pattern=MONTH_PATTERN)):
     async with db.pool.acquire() as conn:
         return await db.pace(conn, month)
 
 
 @router.get("/sales")
-async def get_sales(month: str | None = None, category: str | None = None, channel: str | None = None):
+async def get_sales(
+    month: str | None = Query(None, pattern=MONTH_PATTERN),
+    category: str | None = None,
+    channel: str | None = None,
+):
     async with db.pool.acquire() as conn:
         return await db.list_sales(conn, month, category, channel)
 
@@ -59,7 +68,7 @@ async def post_sale(sale: SaleIn):
 
 
 @router.delete("/sales/{sale_id}")
-async def remove_sale(sale_id: int):
+async def remove_sale(sale_id: int = Path(..., ge=1, le=2_147_483_647)):
     async with db.pool.acquire() as conn:
         deleted = await db.delete_sale(conn, sale_id)
     if not deleted:
@@ -82,7 +91,7 @@ async def get_targets():
 @router.put("/targets/{month}")
 async def put_target(
     body: TargetIn,
-    month: str = Path(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+    month: str = Path(..., pattern=MONTH_PATTERN),
 ):
     async with db.pool.acquire() as conn:
         return await db.upsert_target(conn, month, body.target_amount)

@@ -23,7 +23,14 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import db  # noqa: E402
-from sales.routes import SaleIn, TargetIn, put_target, remove_sale  # noqa: E402
+from sales.routes import (  # noqa: E402
+    SaleIn,
+    TargetIn,
+    get_sales,
+    get_summary,
+    put_target,
+    remove_sale,
+)
 
 
 class FakeWriteConn:
@@ -80,9 +87,18 @@ def test_put_target_upserts_and_validates_month(monkeypatch):
     month_param = put_target.__defaults__[0]
     pattern = month_param.metadata[0].pattern
     assert re.fullmatch(pattern, "2026-12")
+    assert not re.fullmatch(pattern, "0000-01")
     assert not re.fullmatch(pattern, "2026-13")
     assert not re.fullmatch(pattern, "2026-00")
     assert not re.fullmatch(pattern, "invalid")
+
+    for route_fn in (get_summary, get_sales):
+        q_param = route_fn.__defaults__[0]
+        assert q_param.default is None
+        q_pattern = q_param.metadata[0].pattern
+        assert re.fullmatch(q_pattern, "2026-12")
+        assert not re.fullmatch(q_pattern, "abc")
+        assert not re.fullmatch(q_pattern, "0000-01")
 
 
 def test_sale_in_validation_trims_and_enforces_bounds():
@@ -138,3 +154,7 @@ def test_remove_sale_returns_ok_or_404(monkeypatch):
         asyncio.run(remove_sale(42))
     assert exc_info.value.status_code == 404
     assert exc_info.value.detail == "Sale not found"
+
+    id_param = remove_sale.__defaults__[0]
+    assert any(getattr(m, "ge", None) == 1 for m in id_param.metadata)
+    assert any(getattr(m, "le", None) == 2_147_483_647 for m in id_param.metadata)
